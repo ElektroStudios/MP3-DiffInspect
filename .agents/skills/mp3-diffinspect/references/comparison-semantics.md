@@ -1,0 +1,19 @@
+# Comparison semantics
+
+## Exact audio comparison
+
+- `Mp3Comparer.Compare(first, second)` rejects Nothing arguments with ArgumentNullException and parameter names. Compare channels, sample rate, bits per sample, average bitrate in kbps and exact TimeSpan duration first. All five must match before evaluating FrameCount, then raw ordered frames. VB AndAlso is deliberate: property mismatch must not force full frame caching.
+- FrameCount currently accesses Frames, so it materializes the sequence even when count mismatches; do not describe it as a cheap header-only operation. `AreFrameSequencesEqual` rejects Nothing sequences, checks count, then compares each Mp3Frame.RawData byte array in order using `AreByteArraysEqual`. Empty sequences/arrays compare equal; length/content mismatches return false; no LINQ or per-byte allocations in the hot path.
+- Equal duration/bitrate/sample rate do not prove equal audio; different compressed frames can decode to similar or identical sound. AudioStreamIdentical does not mean whole MP3 file identity. ID3 changes and cover changes can coexist with identical frames; different raw frame bytes with all other fields equal must show audio different and no other differences. Do not silently substitute hashes, PCM comparison, perceptual matching, or normalized filenames. A streaming implementation must preserve exact count, ordering and content semantics.
+- Average bitrate is currently CInt(Math.Round(Mp3WaveFormat.AverageBytesPerSecond * 8 / 1000.0)); use the existing reader property, not an assumed constant bitrate header. BitsPerSample of compressed MP3 is normally zero in the existing tests. Duration comparison is exact in production, although integration tests use a 2 ms tolerance against independently calculated duration.
+
+## Metadata and cover equality
+
+- Artist, Title, Album use String.Equals with Ordinal; Year is numeric. MetadataTagsEqual is the conjunction of those four flags, independent of cover and stream. No case folding, trimming, tag rewriting, acoustic normalization or adding track/genre/comment comparison silently.
+- `AreImagesEqual`: both Nothing => true; one Nothing => false. Otherwise save each image into its own MemoryStream as BMP, compare stream lengths and then compare exactly the bytes read using 65,536-byte buffers. This is serialized bitmap representation equality, not original APIC payload bytes, not hash equality, and not a guarantee of matching all metadata or perceptual colors. Dispose streams but never dispose caller-owned input images. Different image formats can produce identical BMP representations; do not compare original JPEG/PNG bytes instead without changing the contract explicitly.
+
+## Result contract
+
+- Keep `Mp3ComparisonResult` sealed/immutable; all eleven constructor flags preserved in their current order. `OtherDifferencesSummary` has fixed order: Channels, Sample Rate, Bits Per Sample, Bitrate, Duration, Cover, Metadata tags. Join with `SummarySeparator` (comma + space), return String.Empty for none. Metadata tags appears once even when several fields differ. HasOtherDifferences derives from the summary, not AudioStreamIdentical.
+- `DifferentPropertyDisplayNames` returns a read-only list ordered Artist, Title, Album, Year, Channels, Sample Rate, Bits Per Sample, Bitrate, Duration, Cover, filtered by differences. These are PropertyGrid display labels, not CLR names; preserve exact casing and spelling. Cover is rendered separately in a PictureBox; Bits Per Sample is not currently browsable. The existing display-name test intentionally exempts both, so do not claim that every reported difference has an actual visible grid row or that cover receives an overlay.
+- Test summary order, no dangling separator, one-sided missing cover, identical audio with different tags, different audio with equal metadata, symmetric comparison and name mapping. Avoid deriving expected results from the same production comparison logic.
