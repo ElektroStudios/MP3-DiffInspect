@@ -110,7 +110,8 @@ This work relies on the following technologies, libraries or resources:
 
  - [.NET Framework](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
  - [NAudio](https://github.com/naudio/naudio)
- - [taglib-sharp](https://github.com/mono/taglib-sharp)
+ - [taglib-sharp](https://github.com/mono/taglib-sharp) ([GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html))
+ - [Ookii Dialogs for Windows Forms](https://github.com/ookii-dialogs/ookii-dialogs-winforms) — by Sven Groot and the Ookii Dialogs contributors.
 
 ## 💪 Contributing
 
